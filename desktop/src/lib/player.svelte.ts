@@ -32,6 +32,7 @@ class PlayerStore {
   #prefetchTimer: ReturnType<typeof setTimeout> | undefined;
   #lastPrefetch = "";
   #lastReport = 0;
+  #mediaSynced = false; // sent the real position once audio actually started (remote songs start after a download)
 
   async init() {
     const s = await api.settings();
@@ -99,6 +100,10 @@ class PlayerStore {
       case "time":
         this.pos = ev.pos;
         if (ev.dur > 0) this.dur = ev.dur;
+        if (!this.#mediaSynced && ev.pos > 0.5) {
+          this.#mediaSynced = true;
+          this.#media(); // Discord / Windows overlay: the song really started now, with its real length
+        }
         break;
       case "pause":
         this.paused = ev.paused;
@@ -151,6 +156,7 @@ class PlayerStore {
 
   async #afterTrackChange(loaded: boolean) {
     this.#lastReport = 0;
+    this.#mediaSynced = false;
     if (!loaded) api.setNext(this.#nextId()).catch((e) => this.#fail(e));
     this.#media();
     await this.#refill();

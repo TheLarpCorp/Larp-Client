@@ -51,6 +51,23 @@ fn clip(s: &str) -> String {
     t
 }
 
+/// The frontend only reports a position on events (new song, pause, seek). While playing, the song keeps moving:
+/// the position `at` seconds later is the reported one plus the time since it was received.
+pub fn advance(now: &Option<Now>, received_at: f64, at: f64) -> Option<Now> {
+    let mut n = now.clone()?;
+    if n.playing {
+        n.position += (at - received_at).max(0.0);
+        if n.duration > 0.0 {
+            n.position = n.position.min(n.duration);
+        }
+    }
+    Some(n)
+}
+
+fn unix_now_f() -> f64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
+}
+
 fn unix_now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
@@ -87,7 +104,8 @@ fn send(client: &mut DiscordIpcClient, now: &Option<Now>) -> Result<(), String> 
 }
 
 /// Does `new` need a resend compared with what Discord shows (`shown`, sent at `shown_at`)?
-pub fn changed(shown: &Option<Now>, shown_at: i64, new: &Option<Now>, now_unix: i64) -> bool {
+/// `new` must already be advanced to `now` (see `advance`); `shown` is what Discord got at `shown_at`.
+pub fn changed(shown: &Option<Now>, shown_at: f64, new: &Option<Now>, now: f64) -> bool {
     match (shown, new) {
         (None, None) => false,
         (Some(a), Some(b)) => {
@@ -97,8 +115,8 @@ pub fn changed(shown: &Option<Now>, shown_at: i64, new: &Option<Now>, now_unix: 
             if !b.playing {
                 return false;
             }
-            let expected = a.position + (now_unix - shown_at) as f64; // where Discord's bar is now
-            (b.position - expected).abs() as i64 > DRIFT_S
+            let expected = a.position + (now - shown_at); // where Discord's bar is now
+            (b.position - expected).abs() > DRIFT_S as f64
         }
         _ => true,
     }
@@ -116,20 +134,23 @@ pub fn start() -> Presence {
         let mut last_try = Instant::now() - RETRY;
         let mut last_send = Instant::now() - MIN_GAP;
         let mut shown: Option<Now> = None;
-        let mut shown_at = 0i64;
+        let mut shown_at = 0f64;
         let mut want: Option<Now> = None;
+        let mut want_at = 0f64;   // when `want` (and its position) was reported
         loop {
             match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(n) => {
                     // keep only the newest state
                     want = n;
                     continue_drain(&rx, &mut want);
+                    want_at = unix_now_f();
                 }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
-            let now_unix = unix_now();
-            let dirty = client.is_none() || changed(&shown, shown_at, &want, now_unix);
+            let now = unix_now_f();
+            let cur = advance(&want, want_at, now);
+            let dirty = client.is_none() || changed(&shown, shown_at, &cur, now);
             if !dirty || last_send.elapsed() < MIN_GAP {
                 continue;
             }
@@ -146,10 +167,10 @@ pub fn start() -> Presence {
             }
             let c = client.as_mut().unwrap();
             last_send = Instant::now();
-            match send(c, &want) {
+            match send(c, &cur) {
                 Ok(()) => {
-                    shown = want.clone();
-                    shown_at = now_unix;
+                    shown = cur;
+                    shown_at = now;
                 }
                 Err(e) => {
                     eprintln!("discord presence: {e}");
@@ -191,11 +212,26 @@ mod tests {
     #[test]
     fn only_real_changes_resend() {
         let shown = now(10.0, true);
-        assert!(!changed(&shown, 100, &now(20.0, true), 110));   // normal playback: bar already right
-        assert!(changed(&shown, 100, &now(90.0, true), 110));    // seek
-        assert!(changed(&shown, 100, &now(20.0, false), 110));   // paused
-        assert!(changed(&None, 0, &now(0.0, true), 0));          // first song
-        assert!(changed(&shown, 100, &None, 110));               // stopped
+        assert!(!changed(&shown, 100.0, &now(20.0, true), 110.0));   // normal playback: bar already right
+        assert!(changed(&shown, 100.0, &now(90.0, true), 110.0));    // seek
+        assert!(changed(&shown, 100.0, &now(20.0, false), 110.0));   // paused
+        assert!(changed(&None, 0.0, &now(0.0, true), 0.0));          // first song
+        assert!(changed(&shown, 100.0, &None, 110.0));               // stopped
+    }
+
+    #[test]
+    fn stale_report_does_not_reset_the_bar() {
+        // The bug: one report at song start (pos 0), nothing more while playing. Every later check must see
+        // the song where it really is, so it never resends and never jumps Discord's bar back.
+        let report = now(0.0, true);
+        let sent = advance(&report, 1000.0, 1000.5);         // first send, half a second later
+        for t in [1004.0, 1010.0, 1060.0, 1150.0] {
+            let cur = advance(&report, 1000.0, t);
+            assert!(!changed(&sent, 1000.5, &cur, t), "resent at {t}");
+        }
+        assert_eq!(advance(&report, 1000.0, 1010.0).unwrap().position, 10.0);
+        assert_eq!(advance(&now(30.0, false), 1000.0, 1010.0).unwrap().position, 30.0);  // paused: frozen
+        assert_eq!(advance(&report, 1000.0, 5000.0).unwrap().position, 203.0);           // capped at the end
     }
 
     #[test]
