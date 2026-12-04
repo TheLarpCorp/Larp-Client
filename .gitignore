@@ -1,0 +1,38 @@
+# Secrets and LAN addresses (template: .env.example)
+.env.local
+.env*.local
+ENDPOINTS.md
+
+# Laptop server sources (kept out of this repo)
+larpify-server/
+
+# Local Gateway state
+gateway/config.toml
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Vite
+node_modules/
+desktop/dist/
+
+# Rust / Tauri
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+# libmpv binaries: fetched by desktop/scripts/fetch-libmpv.ps1
+desktop/src-tauri/libmpv/
+
+# Archives, editor and agent files
+*.rar
+.claude/
+.vscode/
+.idea/
+Thumbs.db

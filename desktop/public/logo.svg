@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <radialGradient id="orb" cx="38%" cy="24%" r="78%">
+      <stop offset="0" stop-color="#4A080D"/>
+      <stop offset=".48" stop-color="#210306"/>
+      <stop offset="1" stop-color="#050304"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="205" y1="180" x2="820" y2="850" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF3348"/>
+      <stop offset=".48" stop-color="#A9001B"/>
+      <stop offset="1" stop-color="#FF263E"/>
+    </linearGradient>
+    <linearGradient id="symbol" x1="330" y1="340" x2="700" y2="710" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF344B"/>
+      <stop offset=".48" stop-color="#F00028"/>
+      <stop offset="1" stop-color="#B90020"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="300" y1="190" x2="690" y2="600" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="80" y="80" width="864" height="864" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <filter id="softShadow" x="260" y="300" width="520" height="490" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+  <circle cx="512" cy="512" r="345" fill="#F00028" opacity=".36" filter="url(#glow)"/>
+  <circle cx="512" cy="512" r="337" fill="url(#orb)" stroke="url(#rim)" stroke-width="5"/>
+  <path d="M198 510C215 321 365 174 551 176C675 177 778 234 841 329C761 258 665 222 559 222C372 222 237 352 198 510Z" fill="url(#shine)" opacity=".55"/>
+  <path d="M199 509C199 324 336 190 510 176C680 162 819 274 844 431C822 344 759 276 676 235C580 188 461 191 365 242C270 293 211 393 199 509Z" fill="#FF5665" opacity=".06"/>
+  <g fill="url(#symbol)">
+    <!-- Play-inspired vertical mark -->
+    <path d="M324 344C324 316 354 297 379 310L438 342C457 352 469 371 469 393V493C469 520 458 544 439 563L324 669V344Z"/>
+    <!-- Upper sound-wave band -->
+    <path d="M500 402C500 395 506 390 513 390H565C640 390 705 407 751 435C766 444 773 459 773 475V482C773 500 758 510 741 502C689 478 626 462 565 462H513C506 462 500 456 500 449V402Z"/>
+    <!-- Middle sound-wave band -->
+    <path d="M496 503C502 495 508 490 518 490H565C633 490 694 505 739 529C755 537 766 551 766 567V574C766 591 751 602 735 594C686 572 626 558 565 558H520C510 558 500 563 492 571L422 629L496 503Z"/>
+    <!-- Lower sound-wave band -->
+    <path d="M400 654C420 637 440 623 465 619C497 614 532 613 565 613C627 613 683 625 727 646C743 653 752 667 752 682C752 699 737 710 721 704C675 687 623 678 565 678C524 678 486 680 451 687L356 704C344 706 336 695 345 686L400 654Z"/>
+  </g>
+  <circle cx="512" cy="512" r="337" stroke="#FF6A79" stroke-opacity=".22" stroke-width="1.5"/>
+</svg>

@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --color-accent: #d42a2a;
+  --color-accent-deep: #7f1010;
+  --color-panel: rgb(255 255 255 / 0.045);
+}
+
+html, body, #app { height: 100%; }
+body {
+  margin: 0; color: #f4f4f5; background: #070707;
+  font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  user-select: none; overflow: hidden; -webkit-font-smoothing: antialiased;
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.18); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgb(255 255 255 / 0.3); }
+
+/* thin pill sliders, like the reference */
+input[type="range"].slim { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 2px; cursor: pointer;
+  background: linear-gradient(to right, var(--color-accent) var(--p, 0%), rgb(255 255 255 / 0.18) var(--p, 0%)); }
+input[type="range"].slim::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; opacity: 0; transition: opacity .15s; }
+input[type="range"].slim:hover::-webkit-slider-thumb { opacity: 1; }
+
+/* frosted glass surfaces */
+.panel {
+  background: rgb(255 255 255 / 0.04);
+  border: 1px solid rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 32px rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(28px) saturate(150%);
+  border-radius: 18px;
+}
+.glass {
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  backdrop-filter: blur(20px) saturate(150%);
+}
+.play-orb {
+  background: rgb(150 18 18 / 0.55);
+  border: 1px solid rgb(255 90 90 / 0.30);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 8px 24px rgb(0 0 0 / 0.3);
+  color: #fff;
+}
+.play-orb:hover { background: rgb(175 24 24 / 0.7); }
+.logo-tile { background: rgb(127 16 16 / 0.35); border: 1px solid rgb(255 80 80 / 0.25); color: var(--color-accent); }
+.no-drag { -webkit-app-region: no-drag; }

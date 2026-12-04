@@ -1,0 +1,27 @@
+# Larpify Gateway config (main PC). install-local.ps1 writes %USERPROFILE%\Larpify\gateway\config.toml from this.
+[server]
+host = "127.0.0.1"              # only this PC's desktop app talks to it
+port = 4600
+
+[paths]
+# db = "C:/Users/<you>/Larpify/gateway/gateway.db"   (default: next to the app folder)
+
+[navidrome]                     # laptop library (ENDPOINTS.md section 2)
+url = ""   # optional; normally from .env.local (LARPIFY_LAN_HOST)
+user = "admin"
+password = ""
+
+[ytm_recs]                      # laptop YouTube Music service (ENDPOINTS.md section 1)
+url = ""   # optional; normally from .env.local
+laptop_music_root = 'D:\media\data\music'
+download_timeout_s = 240
+
+[recs]
+source = "ytmusic"              # ytmusic (ytm-recs radio) | listenbrainz | mixed
+
+[listenbrainz]
+token = ""                      # optional: scrobbling + LB Radio + Daily Jams
+user = ""
+
+[lastfm]
+api_key = ""                    # optional: track.getSimilar
