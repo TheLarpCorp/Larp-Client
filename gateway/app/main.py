@@ -15,6 +15,7 @@ from starlette.background import BackgroundTask
 from . import config
 from .clients import LastFm, ListenBrainz, Navidrome, YtmRecs, lrclib_get
 from .db import DB
+from .health import HealthChecker
 from .library_link import EventBus, LibraryLink
 from .matching import track_key
 from .models import Track, parse_id
@@ -42,7 +43,6 @@ class ProgressIn(BaseModel):
     duration_ms: int
 
 
-HEALTH_TIMEOUT_S = 1.5
 
 
 class State:
@@ -67,9 +67,13 @@ async def lifespan(app: FastAPI):
     S.link = LibraryLink(s, S.db, S.recs, S.nd, S.bus)
     S.rec.on_radio = S.link.register_radio
     S.queue: list[Track] = []
-    log.info("gateway up on %s:%s: navidrome=%s ytm-recs=%s recs=%s", s.host, s.port, s.navidrome_url, s.recs_url,
-             s.recs_source)
+    S.health = HealthChecker(s.navidrome_url, s.navidrome_user, s.navidrome_password, s.recs_url)
+    log.info("gateway up on %s:%s: navidrome=%s (user %s, password %s) ytm-recs=%s recs=%s listenbrainz=%s lastfm=%s",
+             s.host, s.port, s.navidrome_url, s.navidrome_user, "set" if s.navidrome_password else "MISSING",
+             s.recs_url, s.recs_source, "on" if s.listenbrainz_token else "off", "on" if s.lastfm_api_key else "off")
+    S.health.start()
     yield
+    await S.health.stop()
     await S.http.aclose()
 
 
@@ -115,15 +119,11 @@ async def _video_id(t: Track) -> Optional[str]:
 # ------------------------------------------------------------------ health
 @app.get("/health")
 async def health() -> dict:
-    # must answer fast even when the laptop is off: the desktop app treats a slow /health as a dead Gateway
-    async def quick(coro) -> bool:
-        try:
-            return await asyncio.wait_for(coro, timeout=HEALTH_TIMEOUT_S)
-        except Exception:
-            return False
-    nd, recs = await asyncio.gather(quick(S.nd.ping()), quick(S.recs.health()))
-    return {"ok": True, "navidrome": nd, "ytm_recs": recs, "recs_source": S.s.recs_source,
-            "listenbrainz": S.lb.enabled}
+    """Answers instantly from the background check (re-run every 15 s, 5 s timeout, own connection).
+    `navidrome` / `ytm_recs` stay booleans for the desktop app; details: {ok, url, error, age_s}."""
+    h = S.health
+    return {"ok": True, "navidrome": h.navidrome.ok, "ytm_recs": h.ytm_recs.ok, "recs_source": S.s.recs_source,
+            "listenbrainz": S.lb.enabled, "deps": {"navidrome": h.navidrome.to_api(), "ytm_recs": h.ytm_recs.to_api()}}
 
 
 # ------------------------------------------------------------------ search
