@@ -87,5 +87,7 @@ export const api = {
 
   mediaUpdate: (a: { title: string; artist: string; album: string; cover: string | null; duration: number; position: number; playing: boolean }) =>
     invoke("media_update", a),
-  setMini: (mini: boolean) => invoke("set_mini", { mini }),
+  /** Timed lyric lines [start seconds, text] for the Discord presence. */
+  presenceLyrics: (title: string, lines: [number, string][]) => invoke("presence_lyrics", { title, lines }),
+  setMini:(mini: boolean) => invoke("set_mini", { mini }),
 };

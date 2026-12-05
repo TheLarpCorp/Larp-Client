@@ -208,7 +208,13 @@ fn player_stop(p: State<Player>) -> R<()> {
 fn media_update(media: State<Media>, presence: State<discord::Presence>, title: String, artist: String, album: String,
                 cover: Option<String>, duration: f64, position: f64, playing: bool) {
     media::update(&media, &title, &artist, &album, cover.as_deref(), duration, position, playing);
-    let _ = presence.0.send(Some(discord::Now { title, artist, album, cover, duration, position, playing }));
+    let _ = presence.0.send(discord::Msg::Now(Some(discord::Now { title, artist, album, cover, duration, position, playing })));
+}
+
+/// Timed lyric lines for the Discord presence (start seconds, text) of the song `title`.
+#[tauri::command]
+fn presence_lyrics(presence: State<discord::Presence>, title: String, lines: Vec<(f64, String)>) {
+    let _ = presence.0.send(discord::Msg::Lyrics(discord::Lyrics { title, lines }));
 }
 
 #[tauri::command]
@@ -302,7 +308,7 @@ pub fn run() {
             gw_health, gw_search, gw_queue_next, gw_progress, gw_like, gw_skip, gw_wrong, gw_prefetch, gw_retry, download_mp3, gw_home, gw_albums,
             gw_album, gw_mix, gw_lyrics,
             player_play, player_set_next, player_toggle, player_pause, player_seek, player_volume, player_stop,
-            media_update, set_mini
+            media_update, presence_lyrics, set_mini
         ])
         .build(tauri::generate_context!())
         .expect("error while building Larpify")

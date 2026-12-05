@@ -113,6 +113,13 @@ export function fillFraction(start: number, end: number, pos: number): number {
   return (pos - start) / (end - start);
 }
 
+/** Timed lines for the Discord presence: word-timed karaoke lines first, else synced LRC; none for plain lyrics. */
+export function presenceLines(l: { karaoke: { start: number; text: string }[] | null; synced: string | null }): [number, string][] {
+  if (l.karaoke?.length) return l.karaoke.map((x) => [x.start, x.text.trim()]);
+  if (l.synced) return parseLrc(l.synced).map((x) => [x.time, x.text]);
+  return [];
+}
+
 /** Smooth playback clock: last reported position plus the time since that report (frozen while paused),
  *  never more than `maxAhead` seconds past the report, so a stalled stream can't race ahead. */
 export function smoothPos(reported: number, reportedAtMs: number, nowMs: number, paused: boolean, maxAhead = 1.5): number {

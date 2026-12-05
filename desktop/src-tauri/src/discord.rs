@@ -1,6 +1,8 @@
 //! Discord Rich Presence ("Listening to Larpify": song, artist, live time bar) over Discord's local IPC.
 //! Runs on its own thread: Discord may be closed (we retry quietly) and allows only ~5 updates per 20 s,
-//! so we send only when the song, play/pause or the timeline really changes (a seek), not every tick.
+//! so we send only when the song, play/pause, the timeline (a seek) or the lyric line really changes, not every tick.
+//! Lyrics: the frontend sends the song's timed lines once; this thread picks the line being sung and shows it in
+//! place of the artist (at most one update per MIN_GAP, so very short lines can be skipped).
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -25,7 +27,51 @@ pub struct Now {
     pub playing: bool,
 }
 
-pub struct Presence(pub Sender<Option<Now>>);
+/// Timed lyric lines of one song (start in seconds, text), from LRCLIB via the Gateway.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Lyrics {
+    pub title: String,
+    pub lines: Vec<(f64, String)>,
+}
+
+pub enum Msg {
+    Now(Option<Now>),
+    Lyrics(Lyrics),
+}
+
+pub struct Presence(pub Sender<Msg>);
+
+/// Characters that fit on one row of the Discord profile card before it is cut off with "…".
+const CARD_WIDTH: usize = 30;
+
+/// Splits a lyric line that does not fit on one card row into two rows, at the space closest to the middle.
+pub fn split_lyric(line: &str, width: usize) -> (String, Option<String>) {
+    let chars: Vec<char> = line.chars().collect();
+    if chars.len() <= width {
+        return (line.to_string(), None);
+    }
+    let mid = chars.len() / 2;
+    let cut = chars.iter().enumerate().filter(|(_, c)| **c == ' ').map(|(i, _)| i).min_by_key(|i| i.abs_diff(mid));
+    match cut {
+        Some(i) => (chars[..i].iter().collect::<String>().trim_end().to_string(), Some(chars[i + 1..].iter().collect::<String>().trim_start().to_string())),
+        None => (line.to_string(), None),
+    }
+}
+
+/// Discord shows an update about a second late: look slightly ahead so the line matches what you hear.
+const LYRIC_LEAD_S: f64 = 0.8;
+
+/// The lyric line being sung at `position`, if any (None before the first line, on an empty/instrumental line,
+/// or when the lyrics belong to another song). `lines` must be sorted by start time.
+pub fn lyric_at<'a>(lyrics: &'a Lyrics, title: &str, position: f64) -> Option<&'a str> {
+    if lyrics.title != title {
+        return None;
+    }
+    let at = position + LYRIC_LEAD_S;
+    let i = lyrics.lines.partition_point(|(t, _)| *t <= at);
+    let text = lyrics.lines.get(i.checked_sub(1)?)?.1.trim();
+    (!text.is_empty()).then_some(text)
+}
 
 /// Wall-clock start of the song (unix seconds) given the position now; Discord draws the bar from start..end.
 pub fn timeline(now_unix: i64, position: f64, duration: f64) -> (i64, Option<i64>) {
@@ -72,13 +118,23 @@ fn unix_now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
-fn send(client: &mut DiscordIpcClient, now: &Option<Now>) -> Result<(), String> {
+fn send(client: &mut DiscordIpcClient, now: &Option<Now>, line: Option<&str>) -> Result<(), String> {
     let Some(n) = now else {
         return client.clear_activity().map_err(|e| e.to_string());
     };
+    let artist = if n.artist.is_empty() { "Unknown artist" } else { &n.artist };
     let details = clip(&n.title);
-    let state = clip(if n.artist.is_empty() { "Unknown artist" } else { &n.artist });
-    let large_text = clip(if n.album.is_empty() { "Larpify" } else { &n.album });
+    let artist_album = if n.album.is_empty() { artist.to_string() } else { format!("{artist} • {}", n.album) };
+    // The card cuts each row at ~30 characters. The line being sung takes the artist's row, and a long line
+    // continues on the next row (the cover's hover text, which the card shows under it).
+    let (state, large_text) = match line {
+        Some(l) if n.playing => {
+            let (a, b) = split_lyric(l, CARD_WIDTH);
+            (format!("♪ {a}"), b.unwrap_or(artist_album))
+        }
+        _ => (artist.to_string(), artist_album),
+    };
+    let (state, large_text) = (clip(&state), clip(&large_text));
     let mut assets = Assets::new().large_text(&large_text);
     // cover if Discord can fetch it, else the "logo" art asset uploaded in the Developer Portal (Rich Presence > Art Assets)
     assets = assets.large_image(public_cover(n.cover.as_deref()).unwrap_or("logo"));
@@ -123,7 +179,7 @@ pub fn changed(shown: &Option<Now>, shown_at: f64, new: &Option<Now>, now: f64) 
 }
 
 pub fn start() -> Presence {
-    let (tx, rx) = channel::<Option<Now>>();
+    let (tx, rx) = channel::<Msg>();
     if APP_ID.is_empty() {
         eprintln!("discord presence off: DISCORD_APP_ID not set at build time");
         thread::spawn(move || while rx.recv().is_ok() {});
@@ -137,20 +193,23 @@ pub fn start() -> Presence {
         let mut shown_at = 0f64;
         let mut want: Option<Now> = None;
         let mut want_at = 0f64;   // when `want` (and its position) was reported
+        let mut lyrics = Lyrics::default();
+        let mut shown_line: Option<String> = None;
         loop {
-            match rx.recv_timeout(Duration::from_secs(1)) {
-                Ok(n) => {
+            match rx.recv_timeout(Duration::from_millis(500)) {
+                Ok(m) => {
                     // keep only the newest state
-                    want = n;
-                    continue_drain(&rx, &mut want);
-                    want_at = unix_now_f();
+                    if continue_drain(m, &rx, &mut want, &mut lyrics) {
+                        want_at = unix_now_f();
+                    }
                 }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
             let now = unix_now_f();
             let cur = advance(&want, want_at, now);
-            let dirty = client.is_none() || changed(&shown, shown_at, &cur, now);
+            let line = cur.as_ref().filter(|n| n.playing).and_then(|n| lyric_at(&lyrics, &n.title, n.position)).map(str::to_string);
+            let dirty = client.is_none() || changed(&shown, shown_at, &cur, now) || (cur.is_some() && line != shown_line);
             if !dirty || last_send.elapsed() < MIN_GAP {
                 continue;
             }
@@ -167,10 +226,11 @@ pub fn start() -> Presence {
             }
             let c = client.as_mut().unwrap();
             last_send = Instant::now();
-            match send(c, &cur) {
+            match send(c, &cur, line.as_deref()) {
                 Ok(()) => {
                     shown = cur;
                     shown_at = now;
+                    shown_line = line;
                 }
                 Err(e) => {
                     eprintln!("discord presence: {e}");
@@ -188,10 +248,16 @@ pub fn start() -> Presence {
     Presence(tx)
 }
 
-fn continue_drain(rx: &std::sync::mpsc::Receiver<Option<Now>>, want: &mut Option<Now>) {
-    while let Ok(n) = rx.try_recv() {
-        *want = n;
+/// Applies `first` and everything else already queued. Returns whether the playback state changed.
+fn continue_drain(first: Msg, rx: &std::sync::mpsc::Receiver<Msg>, want: &mut Option<Now>, lyrics: &mut Lyrics) -> bool {
+    let mut now_changed = false;
+    for m in std::iter::once(first).chain(std::iter::from_fn(|| rx.try_recv().ok())) {
+        match m {
+            Msg::Now(n) => { *want = n; now_changed = true; }
+            Msg::Lyrics(l) => *lyrics = l,
+        }
     }
+    now_changed
 }
 
 #[cfg(test)]
@@ -235,6 +301,25 @@ mod tests {
     }
 
     #[test]
+    fn picks_the_line_being_sung() {
+        let l = Lyrics { title: "Levitating".into(), lines: vec![(10.0, "first".into()), (14.0, "".into()), (20.0, "second".into())] };
+        assert_eq!(lyric_at(&l, "Levitating", 5.0), None);               // before the first line
+        assert_eq!(lyric_at(&l, "Levitating", 9.5), Some("first"));      // shown slightly early
+        assert_eq!(lyric_at(&l, "Levitating", 12.0), Some("first"));
+        assert_eq!(lyric_at(&l, "Levitating", 15.0), None);              // instrumental gap
+        assert_eq!(lyric_at(&l, "Levitating", 99.0), Some("second"));
+        assert_eq!(lyric_at(&l, "Other song", 12.0), None);              // stale lyrics are ignored
+    }
+
+    #[test]
+    fn long_lines_wrap_onto_two_rows() {
+        assert_eq!(split_lyric("short line", 30), ("short line".into(), None));
+        assert_eq!(split_lyric("Make 'em wanna find out everything about me", 30),
+                   ("Make 'em wanna find".into(), Some("out everything about me".into())));
+        assert_eq!(split_lyric("Supercalifragilisticexpialidocious!!", 30).1, None); // no space: left whole
+    }
+
+    #[test]
     fn only_public_covers() {
         assert_eq!(public_cover(Some("https://lh3.googleusercontent.com/x")), Some("https://lh3.googleusercontent.com/x"));
         assert_eq!(public_cover(Some("http://127.0.0.1:4600/art/al-1")), None);
@@ -254,7 +339,7 @@ mod live {
         c.connect().expect("connect to Discord IPC");
         let now = super::Now { title: "Levitating".into(), artist: "Dua Lipa".into(), album: "Future Nostalgia".into(),
                                cover: None, duration: 203.0, position: 42.0, playing: true };
-        super::send(&mut c, &Some(now)).expect("set_activity");
+        super::send(&mut c, &Some(now), Some("If you wanna run away with me")).expect("set_activity");
         println!("presence set; check your Discord profile now (8 s)");
         std::thread::sleep(std::time::Duration::from_secs(8));
         c.clear_activity().expect("clear");

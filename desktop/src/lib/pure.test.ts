@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { absoluteArt, activeLine, appendUnique, fmtTime, parseLrc, pathIsTrack, previousRestarts, shuffled, fmtTotal, groupArtists, fillFraction, smoothPos } from "./pure.ts";
+import { absoluteArt, activeLine, appendUnique, fmtTime, parseLrc, pathIsTrack, previousRestarts, shuffled, fmtTotal, groupArtists, fillFraction, smoothPos, presenceLines } from "./pure.ts";
 
 test("parseLrc handles multiple stamps, commas, and sorting", () => {
   const lines = parseLrc("[00:30.64] Like the legend\n[00:10.00][01:00,5] chorus\nno stamp line\n");
@@ -74,6 +74,12 @@ test("fillFraction", () => {
   assert.equal(fillFraction(10, 12, 11), 0.5);
   assert.equal(fillFraction(10, 12, 13), 1);
   assert.equal(fillFraction(10, 10, 10.1), 1);
+});
+
+test("presenceLines prefers karaoke, then LRC, else nothing", () => {
+  assert.deepEqual(presenceLines({ karaoke: [{ start: 1.5, text: "hey " }], synced: "[00:09.00]x" }), [[1.5, "hey"]]);
+  assert.deepEqual(presenceLines({ karaoke: null, synced: "[00:02.00]a\n[00:01.00]b" }), [[1, "b"], [2, "a"]]);
+  assert.deepEqual(presenceLines({ karaoke: null, synced: null }), []);
 });
 
 test("smoothPos advances between reports, frozen when paused, capped", () => {

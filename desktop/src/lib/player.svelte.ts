@@ -1,7 +1,7 @@
 // Playback + queue state (Svelte 5 runes). mpv lives in Rust; this decides what plays next.
 import { listen } from "@tauri-apps/api/event";
 import { api, isOffline, type Track } from "./api";
-import { absoluteArt, appendUnique, pathIsTrack, previousRestarts, shuffled } from "./pure";
+import { absoluteArt, appendUnique, pathIsTrack, presenceLines, previousRestarts, shuffled } from "./pure";
 
 type Repeat = "off" | "all" | "one";
 export interface DownloadState {
@@ -177,7 +177,21 @@ class PlayerStore {
     this.#mediaSynced = false;
     if (!loaded) api.setNext(this.#nextId()).catch((e) => this.#fail(e));
     this.#media();
+    this.#presenceLyrics();
     await this.#refill();
+  }
+
+  /** Discord shows the line being sung: hand it the song's timed lines (karaoke, else synced LRC). */
+  #presenceLyrics() {
+    const t = this.current;
+    if (!t) return;
+    api.lyrics(t.id)
+      .then((l) => {
+        if (this.current?.id !== t.id) return;
+        const lines = presenceLines(l);
+        if (lines.length) api.presenceLyrics(t.title, lines).catch(() => {});
+      })
+      .catch(() => {});
   }
 
   async #refill() {
