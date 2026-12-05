@@ -38,7 +38,6 @@ input[type="range"].slim:hover::-webkit-slider-thumb { opacity: 1; }
 }
 /* glass play button: dark smoked disc, bright rim catching the light, faint red glow inside */
 .play-orb {
-  position: relative;
   color: #fff;
   background:
     radial-gradient(120% 90% at 50% 100%, rgb(212 42 42 / 0.22), transparent 60%),

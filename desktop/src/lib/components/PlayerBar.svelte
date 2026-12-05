@@ -37,7 +37,7 @@
 
   <div class="relative flex-1 min-w-0 flex items-center gap-4 lg:gap-5">
     <button class="text-white/80 hover:text-white" title="Previous" onclick={() => player.previous()}><Icon name="prev" size={24} /></button>
-    <button use:pulse class="w-[60px] h-[60px] shrink-0 rounded-full play-orb grid place-items-center" title="Play/Pause" onclick={() => player.togglePause()}>
+    <button use:pulse class="relative w-[60px] h-[60px] shrink-0 rounded-full play-orb grid place-items-center" title="Play/Pause" onclick={() => player.togglePause()}>
       <Icon name={player.paused ? "play" : "pause"} size={24}  /></button>
     <button class="text-white/80 hover:text-white" title="Next" onclick={() => player.next()}><Icon name="next" size={24} /></button>
     <span class="max-[900px]:hidden ml-2 w-11 shrink-0 text-right text-[15px] text-white/70 tabular-nums">{fmtTime(shown)}</span>

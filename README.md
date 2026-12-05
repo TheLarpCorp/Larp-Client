@@ -10,8 +10,19 @@ then streamed, so nothing is stored on the PC you listen on.
 - Endless radio: recommendations keep the queue full
 - Karaoke lyrics (word-by-word, from [LRCLIB](https://lrclib.net)), falling back to line-synced or plain lyrics
 - Likes sync to YouTube Music
+- **Download MP3** of any song, with title, artist, album and cover tags
 - Discord Rich Presence with a live progress bar
 - Media keys and the Windows media overlay, gapless playback (mpv)
+
+<p align="center"><img src="docs/screenshots/home.png" alt="Home" width="900"></p>
+
+## Screenshots
+
+| Playlist | Albums |
+|---|---|
+| <img src="docs/screenshots/playlist.png" alt="Playlist" width="440"> | <img src="docs/screenshots/albums.png" alt="Albums" width="440"> |
+| **Search** | |
+| <img src="docs/screenshots/search.png" alt="Search" width="440"> | |
 
 ## How it fits together
 
@@ -77,6 +88,13 @@ Run the installer: `desktop\src-tauri\target\release\bundle\nsis\Larpify_0.1.0_x
 - **Up next**: the `⋯` button in the top bar switches the right panel between Top Artists and the queue.
 - **Song menu** (`⋯` on a row): Play next, Add to queue, Like, Go to artist, **Wrong song** (pick another YouTube match).
 - **Lyrics**: open from the player bar. Click a line to jump there.
+- **Download MP3** (download icon on the right of the player bar): saves the playing song as an MP3
+  (about 245 kbps, tagged with title, artist, album, year, track number and cover). A Save dialog opens in your
+  Downloads folder with the file named "Artist - Title.mp3".
+  - Songs already in the library are ready in a second. Others are fetched to the laptop first, which takes 10–60 s
+    (up to 5 minutes); a "Preparing MP3…" banner shows meanwhile and playback keeps going.
+  - Library songs use the YouTube video they came from, otherwise the best YouTube Music match.
+  - If it fails, the banner shows the server's reason.
 - **Like** (heart in the player bar): saved in Larpify and on YouTube Music.
 - **Settings**: Gateway URL (keep `http://127.0.0.1:4600`), status of the Gateway and laptop services.
 
@@ -89,6 +107,7 @@ Run the installer: `desktop\src-tauri\target\release\bundle\nsis\Larpify_0.1.0_x
 | Remote songs always fail | Look at the error on the row. "Sign in to confirm you're not a bot" means yt-dlp on the laptop needs YouTube cookies. |
 | No Discord status | Discord desktop must be running, and the app must have been built with `DISCORD_APP_ID` set. |
 | No lyrics | LRCLIB has none for that song. |
+| Download MP3 fails | The banner shows the laptop's reason; the bot-check error above applies here too. |
 
 Gateway health: open <http://127.0.0.1:4600/health> in a browser.
 
