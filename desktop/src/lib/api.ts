@@ -58,6 +58,8 @@ export const api = {
   setGatewayUrl: (url: string) => invoke<string>("set_gateway_url", { url }),
   discover: () => invoke<string>("discover_gateway"),
 
+  /** saved path, or null when the user cancelled the save dialog */
+  downloadMp3: (id: string, artist: string, title: string) => invoke<string | null>("download_mp3", { id, artist, title }),
   health: () => invoke<{ ok: boolean; navidrome: boolean; ytm_recs: boolean }>("gw_health"),
   search: (q: string, limit = 20) => invoke<Track[]>("gw_search", { q, limit }),
   queueNext: (after: string, n = 5) => invoke<Track[]>("gw_queue_next", { after, n }),

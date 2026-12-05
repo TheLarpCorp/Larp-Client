@@ -738,6 +738,44 @@
           }
         }
       }
+    },
+    "/mp3/{track_id}": {
+      "get": {
+        "summary": "Mp3",
+        "description": "The MP3 from ytm-recs GET /downloadsong?video_id= (headers passed through). Errors: {error:{code,message}}.\nAny song: library songs use the YouTube id they came from, else the best YouTube Music match.",
+        "operationId": "mp3_mp3__track_id__get",
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Track Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

@@ -1,6 +1,7 @@
 mod discord;
 mod gateway;
 mod media;
+mod mp3;
 mod player;
 mod sidecar;
 
@@ -132,6 +133,11 @@ async fn gw_prefetch(gw: State<'_, Gateway>, ids: Vec<String>) -> R<Value> {
 async fn gw_retry(gw: State<'_, Gateway>, id: String) -> R<Value> {
     gw.post(&format!("/retry/{id}"), None).await
 }
+/// Download MP3 of a track; Ok(Some(path)) saved, Ok(None) cancelled.
+#[tauri::command]
+async fn download_mp3(app: AppHandle, gw: State<'_, Gateway>, id: String, artist: String, title: String) -> R<Option<String>> {
+    mp3::download(app, gw.base(), id, artist, title).await
+}
 #[tauri::command]
 async fn gw_wrong(gw: State<'_, Gateway>, id: String) -> R<Value> {
     gw.post(&format!("/wrong/{id}"), None).await
@@ -232,6 +238,7 @@ fn show_main(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .setup(|app| {
             let handle = app.handle().clone();
@@ -292,7 +299,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_settings, set_gateway_url, discover_gateway,
-            gw_health, gw_search, gw_queue_next, gw_progress, gw_like, gw_skip, gw_wrong, gw_prefetch, gw_retry, gw_home, gw_albums,
+            gw_health, gw_search, gw_queue_next, gw_progress, gw_like, gw_skip, gw_wrong, gw_prefetch, gw_retry, download_mp3, gw_home, gw_albums,
             gw_album, gw_mix, gw_lyrics,
             player_play, player_set_next, player_toggle, player_pause, player_seek, player_volume, player_stop,
             media_update, set_mini

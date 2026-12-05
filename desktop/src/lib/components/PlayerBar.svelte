@@ -5,6 +5,7 @@
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
   import HeartButton from "./HeartButton.svelte";
+  import Mp3Button from "./Mp3Button.svelte";
   import { pulse } from "../pulse";
   let { onqueue, onmini, queueOpen, compact = false }: { onqueue: () => void; onmini: () => void; queueOpen: boolean; compact?: boolean } = $props();
   let dragging = $state(false);
@@ -56,6 +57,7 @@
       <input type="range" class="slim w-0 group-hover:w-24 transition-[width] {compact ? 'hidden' : ''}" min="0" max="100" value={player.volume} style="--p:{player.volume}%"
              oninput={(e) => player.setVolume(+e.currentTarget.value)} />
     </div>
+    {#if t}<Mp3Button track={t} />{/if}
     {#if !compact}<button class="hover:text-white {nav.view === 'lyrics' ? 'text-accent' : ''}" title="Lyrics" onclick={() => (nav.view === "lyrics" ? nav.back() : nav.go("lyrics"))}><Icon name="lyrics" size={22} /></button>{/if}
     <button class="hover:text-white {queueOpen ? 'text-accent' : ''}" title="Up next" onclick={onqueue}><Icon name="queue" size={22} /></button>
     <button class="{compact ? 'ml-1' : 'ml-6'} hover:text-white" title="Mini player" onclick={onmini}><Icon name="expand" size={22} /></button>

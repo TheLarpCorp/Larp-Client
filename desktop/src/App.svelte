@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Spring } from "svelte/motion";
   import { fly } from "svelte/transition";
+  import { mp3 } from "./lib/mp3.svelte";
   import { onMount } from "svelte";
   import { api } from "./lib/api";
   import { player } from "./lib/player.svelte";
@@ -135,6 +136,13 @@
         Check that the laptop is on and its services are running. Retrying every 20 s.
       </div>
     {/if}
+    {#each Object.entries(mp3.state) as [id, m] (id)}
+      <div class="relative mx-6 mb-2 rounded-xl text-sm px-4 py-2 flex items-center gap-3 truncate
+                  {m.kind === 'error' ? 'bg-red-500/15 text-red-100' : m.kind === 'saved' ? 'bg-emerald-500/15 text-emerald-100' : 'panel text-white/85'}">
+        {#if m.kind === "pending"}<span class="w-4 h-4 shrink-0 rounded-full border-2 border-white/25 border-t-white animate-spin"></span>{/if}
+        <span class="truncate" title={m.text}>{m.kind === "error" ? "MP3 download failed: " : ""}{m.text}</span>
+      </div>
+    {/each}
     {#if player.error}<div class="relative mx-6 mb-2 rounded-xl bg-red-500/15 text-red-100 text-sm px-4 py-2 truncate">{player.error}</div>{/if}
 
     <div class="relative flex-1 flex min-h-0 gap-3 pr-3 pb-3">

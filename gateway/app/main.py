@@ -8,7 +8,7 @@ from typing import Optional
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
@@ -381,6 +381,32 @@ async def retry(track_id: str) -> dict:
     if t.source != "remote":
         raise HTTPException(400, "only remote (yt:) tracks are downloaded")
     return (await S.link.retry(t)).to_api()
+
+
+MP3_TIMEOUT_S = 340  # ytm-recs may download the song first: up to 5 minutes
+
+
+@app.get("/mp3/{track_id}")
+async def mp3(track_id: str):
+    """The MP3 from ytm-recs GET /downloadsong?video_id= (headers passed through). Errors: {error:{code,message}}.
+    Any song: library songs use the YouTube id they came from, else the best YouTube Music match."""
+    t = await _track(track_id)
+    vid = await _video_id(t)
+    if not vid:
+        return JSONResponse({"error": {"code": "NO_MATCH", "message": "No YouTube Music match found for this song."}}, 404)
+    try:
+        r = await S.http.get(f"{S.s.recs_url}/downloadsong", params={"video_id": vid}, timeout=MP3_TIMEOUT_S)
+    except httpx.HTTPError as e:
+        return JSONResponse({"error": {"code": "UPSTREAM_UNREACHABLE", "message": f"ytm-recs: {e!r}"}}, 502)
+    if r.status_code != 200:
+        try:
+            body = r.json()
+            body["error"]["message"]
+        except Exception:
+            body = {"error": {"code": f"HTTP_{r.status_code}", "message": r.text[:300] or f"HTTP {r.status_code}"}}
+        return JSONResponse(body, r.status_code)
+    headers = {k: v for k, v in r.headers.items() if k.lower() == "content-disposition"}
+    return Response(r.content, media_type=r.headers.get("content-type", "audio/mpeg"), headers=headers)
 
 
 def run() -> None:
