@@ -8,6 +8,7 @@ import time
 from typing import Optional
 
 import httpx
+import yaml
 
 from .config import Settings
 from .matching import parse_duration
@@ -261,20 +262,65 @@ class LastFm:
 
 
 # ------------------------------------------------------------------ LRCLIB lyrics (verified 2026-12-04: /api/get -> syncedLyrics, plainLyrics)
+LRCLIB = "https://lrclib.net/api"
+# LRCLIB asks clients to identify themselves (app, version, link) -> ~90 req/min instead of ~45.
+LRCLIB_UA = "Larpify/0.1.0 (https://github.com/TheLarpCorp/Larp-Client)"
+
+
+def parse_lyricsfile(text: str) -> Optional[list[dict]]:
+    """LRCLIB Lyricsfile YAML (lines[].{text,start_ms,end_ms,words[].{text,start_ms}}, verified live 2026-12-05)
+    -> [{start, end, text, words: [{start, end, text}]}] in seconds, or None when it has no word timings.
+    A word ends where the next one starts (the last one at the line's end)."""
+    try:
+        doc = yaml.safe_load(text or "") or {}
+    except yaml.YAMLError:
+        return None
+    out = []
+    for ln in doc.get("lines") or []:
+        words = [w for w in (ln.get("words") or []) if isinstance(w, dict) and w.get("start_ms") is not None]
+        if not words or ln.get("start_ms") is None:
+            continue
+        line_end = ln.get("end_ms") or words[-1]["start_ms"] + 1000
+        ws = []
+        for i, w in enumerate(words):
+            end = w.get("end_ms") or (words[i + 1]["start_ms"] if i + 1 < len(words) else line_end)
+            ws.append({"start": w["start_ms"] / 1000, "end": max(end, w["start_ms"]) / 1000, "text": str(w.get("text", ""))})
+        out.append({"start": ln["start_ms"] / 1000, "end": line_end / 1000, "text": str(ln.get("text", "")), "words": ws})
+    return out or None
+
+
+def pick_word_synced(records: list[dict], duration: int) -> Optional[dict]:
+    """First search result with word timings whose length matches the song (LRCLIB's own rule: within 2 s)."""
+    for r in records:
+        if r.get("hasWordSync") and r.get("lyricsfile") and (not duration or abs((r.get("duration") or 0) - duration) <= 2):
+            return r
+    return None
+
+
 async def lrclib_get(http: httpx.AsyncClient, t: Track) -> dict:
-    params = {"artist_name": t.artist.split(",")[0].strip(), "track_name": t.title}
+    """{synced, plain, karaoke}. karaoke = word-timed lines when LRCLIB has them (hasWordSync), else null."""
+    h = {"User-Agent": LRCLIB_UA}
+    artist = t.artist.split(",")[0].strip()
+    params = {"artist_name": artist, "track_name": t.title}
     if t.album:
         params["album_name"] = t.album
     if t.duration:
         params["duration"] = t.duration
-    r = await http.get("https://lrclib.net/api/get", params=params, headers={"User-Agent": "Larpify Gateway"})
+    r = await http.get(f"{LRCLIB}/get", params=params, headers=h)
     if r.status_code == 404 and "album_name" in params:      # album naming differs a lot between sources
         params.pop("album_name")
-        r = await http.get("https://lrclib.net/api/get", params=params, headers={"User-Agent": "Larpify Gateway"})
-    if r.status_code != 200:
-        return {"synced": None, "plain": None}
-    d = r.json()
-    return {"synced": d.get("syncedLyrics"), "plain": d.get("plainLyrics")}
+        r = await http.get(f"{LRCLIB}/get", params=params, headers=h)
+    d = r.json() if r.status_code == 200 else {}
+    karaoke = parse_lyricsfile(d.get("lyricsfile", "")) if d.get("hasWordSync") else None
+    if karaoke is None and not d.get("instrumental"):
+        # the best line-synced record often isn't the word-synced one: look for a word-synced copy of the same song
+        s = await http.get(f"{LRCLIB}/search", params={"track_name": t.title, "artist_name": artist}, headers=h)
+        if s.status_code == 200:
+            best = pick_word_synced(s.json(), t.duration)
+            if best:
+                karaoke = parse_lyricsfile(best["lyricsfile"])
+                d = d or best
+    return {"synced": d.get("syncedLyrics"), "plain": d.get("plainLyrics"), "karaoke": karaoke}
 
 
 def now() -> int:

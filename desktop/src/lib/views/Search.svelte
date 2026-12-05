@@ -26,7 +26,7 @@
 </script>
 
 <div class="pt-8 pb-8">
-  <h1 class="px-8 text-[44px] font-extrabold tracking-tight leading-none truncate">{nav.query ? `“${nav.query}”` : "Search"}</h1>
+  <h1 class="px-8 text-[44px] font-extrabold tracking-tight leading-[1.2] pb-1 truncate">{nav.query ? `“${nav.query}”` : "Search"}</h1>
   <p class="px-8 mt-3 text-white/50 text-[15px]">{busy ? "Searching your library and YouTube Music…" : nav.query ? `${results.length} songs` : "Type in the search box above."}</p>
   {#if err}<p class="px-8 mt-4 text-sm text-red-400">{err}</p>{/if}
 

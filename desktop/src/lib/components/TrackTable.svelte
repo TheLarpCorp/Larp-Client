@@ -9,32 +9,21 @@
   let menu = $state(-1);
   let w = $state(900);
   const showAlbum = $derived(album && w >= 720);
-  const showSource = $derived(w >= 520);
-
-  function status(t: Track): string {
-    if (t.source === "library") return "Library";
-    const d = player.downloads[t.id];
-    if (d?.status === "ready") return "Library";
-    if (d?.status === "downloading") return "Downloading…";
-    if (d?.status === "importing") return "Adding to library…";
-    if (d?.status === "queued") return "Queued…";
-    if (d?.status === "error") return "Failed";
-    return "YouTube Music";
-  }
   const cols = $derived(
-    showAlbum ? "grid-cols-[44px_minmax(0,1.5fr)_minmax(0,1fr)_150px_56px_36px]"
-    : showSource ? "grid-cols-[44px_minmax(0,1fr)_150px_56px_36px]" : "grid-cols-[36px_minmax(0,1fr)_52px_32px]");
+    showAlbum ? "grid-cols-[44px_minmax(0,1.5fr)_minmax(0,1fr)_56px_36px]"
+    : w >= 520 ? "grid-cols-[44px_minmax(0,1fr)_56px_36px]" : "grid-cols-[36px_minmax(0,1fr)_52px_32px]");
 </script>
 
 <svelte:window onclick={() => (menu = -1)} />
 
 <div class="px-3 pb-3" bind:clientWidth={w}>
   <div class="grid {cols} items-center gap-4 px-4 h-11 text-[13px] text-white/50 border-b border-white/5">
-    <span class="text-center">#</span><span>Title</span>{#if showAlbum}<span>Album</span>{/if}{#if showSource}<span>Source</span>{/if}<span class="text-right">Time</span><span></span>
+    <span class="text-center">#</span><span>Title</span>{#if showAlbum}<span>Album</span>{/if}<span class="text-right">Time</span><span></span>
   </div>
   {#each tracks as t, i (t.id + i)}
     {@const playing = player.current?.id === t.id}
-    {@const st = status(t)}
+    {@const busy = player.isFetching(t)}
+    {@const failed = t.source === "remote" && player.downloads[t.id]?.status === "error"}
     <div class="group relative grid {cols} items-center gap-4 px-4 py-2 rounded-xl hover:bg-white/[0.07] {playing ? 'bg-white/[0.09]' : ''}"
          role="row" tabindex="0" ondblclick={() => onplay(i)} onkeydown={(e) => e.key === "Enter" && onplay(i)}>
       <button class="text-center text-[15px] text-white/55 tabular-nums" onclick={() => onplay(i)} title="Play">
@@ -42,22 +31,20 @@
         {:else}<span class="group-hover:hidden {playing ? 'hidden' : ''}">{i + 1}</span><Icon name="play" size={16} class="mx-auto text-white {playing ? '' : 'hidden group-hover:block'}" />{/if}
       </button>
       <div class="flex items-center gap-3.5 min-w-0">
-        <Art track={t} size={46} rounded="rounded-md" />
-        <div class="min-w-0">
-          <div class="truncate text-[15px] {playing ? 'text-accent' : 'text-white'}">{t.title}</div>
-          <button class="block truncate text-[13px] text-white/55 hover:text-white hover:underline max-w-full text-left" onclick={() => nav.go("artist", t.artist)}>{t.artist}</button>
+        <div class={busy ? "skel rounded-md" : ""}><Art track={t} size={46} rounded="rounded-md" /></div>
+        <div class="min-w-0 {busy ? 'flex flex-col gap-1.5' : ''}">
+          <div class="truncate text-[15px] {busy ? 'skel w-fit max-w-full' : playing ? 'text-accent' : 'text-white'}">{t.title}</div>
+          {#if failed}
+            <span class="flex items-center gap-2 text-[13px] text-red-400" title={player.downloads[t.id]?.error ?? ""}>
+              <span class="truncate">{player.downloads[t.id]?.error || "Download failed"}</span>
+              <button class="shrink-0 px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-white" onclick={() => player.retryDownload(t)}>Retry</button>
+            </span>
+          {:else}
+            <button class="block truncate text-[13px] text-white/55 hover:text-white hover:underline max-w-full text-left {busy ? 'skel w-fit' : ''}" onclick={() => nav.go("artist", t.artist)}>{t.artist}</button>
+          {/if}
         </div>
       </div>
-      {#if showAlbum}<span class="truncate text-[14px] text-white/65">{t.album}</span>{/if}
-      {#if !showSource}{:else if st === "Failed"}
-        <span class="min-w-0 flex items-center gap-2 text-[13px] text-red-400" title={player.downloads[t.id]?.error ?? ""}>
-          <span class="truncate">{player.downloads[t.id]?.error || "Failed"}</span>
-          <button class="shrink-0 px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-white" onclick={() => player.retryDownload(t)}>Retry</button>
-        </span>
-      {:else}
-        <span class="truncate text-[13px] {st === 'Library' ? 'text-white/60' : st.endsWith('…') ? 'text-amber-300' : 'text-red-300/80'}"
-              title={player.downloads[t.id]?.error ?? ""}>{st}</span>
-      {/if}
+      {#if showAlbum}<span class="truncate text-[14px] text-white/65 {busy ? 'skel w-fit max-w-full' : ''}">{t.album}</span>{/if}
       <span class="text-right text-[14px] text-white/65 tabular-nums">{fmtTime(t.duration)}</span>
       <button class="opacity-0 group-hover:opacity-100 {menu === i ? 'opacity-100' : ''} text-white/70 hover:text-white" title="More"
               onclick={(e) => { e.stopPropagation(); menu = menu === i ? -1 : i; }}><Icon name="more" size={20} /></button>

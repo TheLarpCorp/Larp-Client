@@ -168,3 +168,41 @@ def test_env_local_parsing_and_lan_host():
     o = env_overrides(env)
     assert o["navidrome_url"] == "http://10.0.0.2:4533" and o["recs_url"] == "http://x:1"
     assert o["navidrome_password"] == "p w"
+
+
+from app.clients import parse_lyricsfile, pick_word_synced  # noqa: E402
+
+LYRICSFILE = """version: '1.0'
+lines:
+- text: I been tryna call
+  start_ms: 29470
+  end_ms: 32330
+  words:
+  - text: 'I '
+    start_ms: 29470
+  - text: 'been '
+    start_ms: 29843
+  - text: call
+    start_ms: 30414
+- text: no words here
+  start_ms: 33000
+"""
+
+
+def test_parse_lyricsfile_word_timing():
+    lines = parse_lyricsfile(LYRICSFILE)
+    assert len(lines) == 1                                   # lines without words are dropped
+    w = lines[0]["words"]
+    assert [x["text"] for x in w] == ["I ", "been ", "call"]
+    assert (w[0]["start"], w[0]["end"]) == (29.47, 29.843)   # ends where the next word starts
+    assert w[-1]["end"] == 32.33                             # last word ends with the line
+    assert parse_lyricsfile("lines: []") is None and parse_lyricsfile(": bad: [") is None
+
+
+def test_pick_word_synced_duration_rule():
+    recs = [{"hasWordSync": True, "lyricsfile": "x", "duration": 230.0},
+            {"hasWordSync": False, "lyricsfile": "y", "duration": 215.0},
+            {"hasWordSync": True, "lyricsfile": "z", "duration": 216.5}]
+    assert pick_word_synced(recs, 215)["lyricsfile"] == "z"
+    assert pick_word_synced(recs, 0)["lyricsfile"] == "x"
+    assert pick_word_synced(recs, 100) is None

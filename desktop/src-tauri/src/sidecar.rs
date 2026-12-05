@@ -47,7 +47,8 @@ fn spawn(dir: &Path) -> Result<Child, String> {
 }
 
 async fn healthy(url: &str) -> bool {
-    let c = reqwest::Client::builder().timeout(Duration::from_secs(2)).build().unwrap();
+    // the Gateway's /health answers within ~1.5 s even when the laptop is down; leave room for that
+    let c = reqwest::Client::builder().timeout(Duration::from_secs(5)).build().unwrap();
     c.get(format!("{url}/health")).send().await.map(|r| r.status().is_success()).unwrap_or(false)
 }
 

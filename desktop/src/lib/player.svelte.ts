@@ -24,6 +24,8 @@ class PlayerStore {
   liked = $state<Set<string>>(new Set());
   downloads = $state<Record<string, DownloadState>>({});
   online = $state(true);
+  /** laptop services as the Gateway sees them (GET /health); null = not checked yet */
+  laptop = $state<{ navidrome: boolean; ytm_recs: boolean } | null>(null);
   gatewayUrl = $state("");
   error = $state("");
   sidecarError = $state("");
@@ -33,6 +35,8 @@ class PlayerStore {
   #lastPrefetch = "";
   #lastReport = 0;
   #mediaSynced = false; // sent the real position once audio actually started (remote songs start after a download)
+  /** performance.now() of the last mpv time report (for a smooth clock between reports) */
+  posAt = 0;
 
   async init() {
     const s = await api.settings();
@@ -63,6 +67,12 @@ class PlayerStore {
         this.#schedulePrefetch(ids);
       });
     });
+    // laptop status, so a laptop that is off is not reported as "can't reach the gateway"
+    const checkLaptop = () =>
+      api.health().then((h) => { this.online = true; this.laptop = { navidrome: h.navidrome, ytm_recs: h.ytm_recs }; })
+        .catch((e) => { if (isOffline(e)) this.online = false; });
+    checkLaptop();
+    setInterval(checkLaptop, 20_000);
     // POST /progress every 10 s while playing
     setInterval(() => this.#report(), 10_000);
   }
@@ -76,6 +86,13 @@ class PlayerStore {
       this.#lastPrefetch = key;
       api.prefetch(ids).catch((e) => this.#fail(e));
     }, 400);
+  }
+
+  /** A remote song still on its way to the laptop library (shown as a skeleton). */
+  isFetching(t: Track): boolean {
+    if (t.source !== "remote") return false;
+    const s = this.downloads[t.id]?.status;
+    return s === "queued" || s === "downloading" || s === "importing";
   }
 
   /** A failed laptop download: one manual retry. */
@@ -99,6 +116,7 @@ class PlayerStore {
     switch (ev.kind) {
       case "time":
         this.pos = ev.pos;
+        this.posAt = performance.now();
         if (ev.dur > 0) this.dur = ev.dur;
         if (!this.#mediaSynced && ev.pos > 0.5) {
           this.#mediaSynced = true;
@@ -266,6 +284,7 @@ class PlayerStore {
 
   seek(seconds: number) {
     this.pos = seconds;
+    this.posAt = performance.now();
     api.seek(seconds).then(() => this.#media()).catch((e) => this.#fail(e));
   }
 

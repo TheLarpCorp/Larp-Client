@@ -42,8 +42,12 @@ class ProgressIn(BaseModel):
     duration_ms: int
 
 
+HEALTH_TIMEOUT_S = 1.5
+
+
 class State:
     """Everything the endpoints share; built in lifespan()."""
+    lyrics_cache: dict = {}
 
 
 S = State()
@@ -111,7 +115,13 @@ async def _video_id(t: Track) -> Optional[str]:
 # ------------------------------------------------------------------ health
 @app.get("/health")
 async def health() -> dict:
-    nd, recs = await asyncio.gather(S.nd.ping(), S.recs.health())
+    # must answer fast even when the laptop is off: the desktop app treats a slow /health as a dead Gateway
+    async def quick(coro) -> bool:
+        try:
+            return await asyncio.wait_for(coro, timeout=HEALTH_TIMEOUT_S)
+        except Exception:
+            return False
+    nd, recs = await asyncio.gather(quick(S.nd.ping()), quick(S.recs.health()))
     return {"ok": True, "navidrome": nd, "ytm_recs": recs, "recs_source": S.s.recs_source,
             "listenbrainz": S.lb.enabled}
 
@@ -317,12 +327,18 @@ async def mix(name: str, n: int = Query(50, ge=1, le=200)):
 
 @app.get("/lyrics/{track_id}")
 async def lyrics(track_id: str) -> dict:
+    if track_id in S.lyrics_cache:                     # LRCLIB rate limits: ask once per song per run
+        return S.lyrics_cache[track_id]
     t = await _track(track_id)
     try:
-        return await lrclib_get(S.http, t)
+        res = await lrclib_get(S.http, t)
     except Exception as e:
         log.warning("LRCLIB failed: %s", e)
-        return {"synced": None, "plain": None}
+        return {"synced": None, "plain": None, "karaoke": None}
+    if len(S.lyrics_cache) > 300:
+        S.lyrics_cache.clear()
+    S.lyrics_cache[track_id] = res
+    return res
 
 
 # ------------------------------------------------------------------ events

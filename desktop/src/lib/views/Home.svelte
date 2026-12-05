@@ -5,6 +5,7 @@
   import Art from "../components/Art.svelte";
   import Hero from "../components/Hero.svelte";
   import Icon from "../components/Icon.svelte";
+  import { pulse } from "../pulse";
   import TrackTable from "../components/TrackTable.svelte";
 
   let recs = $state<Track[]>([]);
@@ -43,7 +44,7 @@
       <div class="group flex items-center gap-4 pr-4 rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] overflow-hidden">
         <button onclick={() => nav.go("playlists", p.key)}><Art src={p.art_url} size={72} rounded="rounded-none" /></button>
         <button class="flex-1 min-w-0 text-left truncate text-[16px] font-medium" onclick={() => nav.go("playlists", p.key)}>{p.name}</button>
-        <button class="play-orb w-10 h-10 shrink-0 rounded-full grid place-items-center opacity-0 group-hover:opacity-100 transition disabled:opacity-60"
+        <button use:pulse class="play-orb w-10 h-10 shrink-0 rounded-full grid place-items-center opacity-0 group-hover:opacity-100 transition disabled:opacity-60"
                 disabled={busy === p.key} title="Play" onclick={() => playMix(p.key)}><Icon name="play" size={16} /></button>
       </div>
     {/each}

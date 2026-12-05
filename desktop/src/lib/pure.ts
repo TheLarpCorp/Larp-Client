@@ -105,3 +105,17 @@ export function fmtTotal(seconds: number): string {
   const m = Math.round(seconds / 60);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60} min` : `${m} min`;
 }
+
+/** How far a word (or line) is sung at `pos`: 0 before it starts, 1 once it ends, linear in between. */
+export function fillFraction(start: number, end: number, pos: number): number {
+  if (pos <= start) return 0;
+  if (pos >= end || end <= start) return 1;
+  return (pos - start) / (end - start);
+}
+
+/** Smooth playback clock: last reported position plus the time since that report (frozen while paused),
+ *  never more than `maxAhead` seconds past the report, so a stalled stream can't race ahead. */
+export function smoothPos(reported: number, reportedAtMs: number, nowMs: number, paused: boolean, maxAhead = 1.5): number {
+  if (paused) return reported;
+  return reported + Math.min(Math.max(0, (nowMs - reportedAtMs) / 1000), maxAhead);
+}

@@ -7,7 +7,7 @@
 
 <div class="px-8 pt-8 pb-10">
   <div class="flex items-end gap-6">
-    <h1 class="text-[44px] font-extrabold tracking-tight leading-none">Artists</h1>
+    <h1 class="text-[44px] font-extrabold tracking-tight leading-[1.2] pb-1">Artists</h1>
     <span class="text-white/50 text-[15px] pb-1">{lib.artists.length} in your library</span>
     <input bind:value={filter} placeholder="Filter artists" class="ml-auto w-64 h-10 px-4 rounded-xl bg-white/[0.07] outline-none focus:bg-white/[0.12] text-[15px] placeholder:text-white/40" />
   </div>

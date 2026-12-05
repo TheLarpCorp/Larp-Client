@@ -120,6 +120,25 @@ impl Gateway {
     }
 }
 
+/// Ports of the laptop's own services (ENDPOINTS.md). The Gateway is never on these: an address with one of them
+/// is a mistake (e.g. the ytm-recs URL typed into Settings) and would make every Gateway call 404.
+pub const LAPTOP_SERVICE_PORTS: [u16; 5] = [4533, 4610, 8686, 9697, 8113];
+
+pub fn port_of(url: &str) -> Option<u16> {
+    let rest = url.split("://").nth(1).unwrap_or(url);
+    let host_port = rest.split('/').next().unwrap_or("");
+    host_port.rsplit_once(':').and_then(|(_, p)| p.parse().ok())
+}
+
+pub fn is_laptop_service_url(url: &str) -> bool {
+    port_of(url).map(|p| LAPTOP_SERVICE_PORTS.contains(&p)).unwrap_or(false)
+}
+
+/// Only the Larpify Gateway's /health has these fields (ytm-recs answers {"ok":true,...} without them).
+pub fn looks_like_gateway(health: &Value) -> bool {
+    health.get("recs_source").is_some() && health.get("navidrome").is_some()
+}
+
 pub fn normalize(url: &str) -> String {
     let u = url.trim().trim_end_matches('/');
     if u.starts_with("http://") || u.starts_with("https://") {
@@ -160,4 +179,24 @@ pub async fn discover() -> Result<String, String> {
     });
     let found: Vec<Option<String>> = futures_util::stream::iter(probes).buffer_unordered(64).collect().await;
     found.into_iter().flatten().next().ok_or_else(|| format!("no gateway found on {a}.{b}.{c}.0/24"))
+}
+
+#[cfg(test)]
+mod url_tests {
+    use super::*;
+
+    #[test]
+    fn laptop_service_urls_are_rejected() {
+        assert!(is_laptop_service_url("http://192.168.0.20:4610"));
+        assert!(is_laptop_service_url("http://192.168.0.20:4533/"));
+        assert!(!is_laptop_service_url("http://127.0.0.1:4600"));
+        assert!(!is_laptop_service_url("http://gateway.local"));
+        assert_eq!(port_of("http://127.0.0.1:4600/x"), Some(4600));
+    }
+
+    #[test]
+    fn gateway_health_shape() {
+        assert!(looks_like_gateway(&serde_json::json!({"ok": true, "navidrome": true, "ytm_recs": false, "recs_source": "ytmusic"})));
+        assert!(!looks_like_gateway(&serde_json::json!({"ok": true})));   // ytm-recs /health
+    }
 }

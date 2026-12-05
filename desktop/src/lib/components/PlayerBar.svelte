@@ -4,6 +4,8 @@
   import { fmtTime } from "../pure";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
+  import HeartButton from "./HeartButton.svelte";
+  import { pulse } from "../pulse";
   let { onqueue, onmini, queueOpen, compact = false }: { onqueue: () => void; onmini: () => void; queueOpen: boolean; compact?: boolean } = $props();
   let dragging = $state(false);
   let dragPos = $state(0);
@@ -12,22 +14,20 @@
   const dur = $derived(player.dur || player.current?.duration || 0);
   const t = $derived(player.current);
   const dl = $derived(t ? player.downloads[t.id] : undefined);
-  const fetching = $derived(!!t && t.source === "remote" && player.pos === 0 && dl?.status !== "ready" && !player.paused);
-  const fetchText = $derived(dl?.status === "error" ? `Download failed: ${dl.error ?? ""}` : dl?.status === "importing" ? "Adding to library…" : "Downloading to your laptop…");
+  const fetching = $derived(!!t && player.pos === 0 && player.isFetching(t));
   const pct = $derived(dur ? Math.min(100, (shown / dur) * 100) : 0);
 </script>
 
 <footer class="relative h-[104px] shrink-0 flex items-center px-6 gap-6 border-t border-white/[0.08] bg-white/[0.04] backdrop-blur-2xl overflow-hidden">
   <div class="relative flex items-center gap-4 min-w-0 {compact ? 'w-[230px]' : 'w-[300px]'} shrink-0">
     {#if t}
-      <Art track={t} size={compact ? 56 : 76} rounded="rounded-lg" />
-      <div class="min-w-0">
-        <div class="truncate text-[17px]">{t.title}</div>
-        <button class="block truncate text-[14px] text-white/60 hover:underline max-w-full text-left" onclick={() => nav.go("artist", t.artist)}>{fetching ? fetchText : t.artist}</button>
+      <div class={fetching ? "skel rounded-lg" : ""}><Art track={t} size={compact ? 56 : 76} rounded="rounded-lg" /></div>
+      <div class="min-w-0 {fetching ? 'flex flex-col gap-1.5' : ''}">
+        <div class="truncate text-[17px] {fetching ? 'skel w-fit max-w-full' : ''}">{t.title}</div>
+        <button class="block truncate text-[14px] text-white/60 hover:underline max-w-full text-left {fetching ? 'skel w-fit' : ''}" onclick={() => nav.go("artist", t.artist)}>{t.artist}</button>
         {#if dl?.status === "error"}<button class="text-[12px] px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20" onclick={() => player.retryDownload(t)}>Retry</button>{/if}
       </div>
-      <button class="ml-3 p-1.5 {player.liked.has(t.id) ? 'text-accent' : 'text-white/70 hover:text-white'}" title="Like (also on YouTube Music)" onclick={() => player.like()}>
-        <Icon name="heartFill" size={20} /></button>
+      <span class="ml-3"><HeartButton track={t} /></span>
       {#if t.source === "remote"}<button class="p-1.5 text-white/40 hover:text-white" title="Wrong song (find another YouTube match)" onclick={() => player.wrongSong()}><Icon name="flag" size={18} /></button>{/if}
     {:else}
       <span class="text-[15px] text-white/40">Nothing playing</span>
@@ -36,7 +36,7 @@
 
   <div class="relative flex-1 min-w-0 flex items-center gap-4 lg:gap-5">
     <button class="text-white/80 hover:text-white" title="Previous" onclick={() => player.previous()}><Icon name="prev" size={24} /></button>
-    <button class="w-[58px] h-[58px] shrink-0 rounded-full play-orb grid place-items-center" title="Play/Pause" onclick={() => player.togglePause()}>
+    <button use:pulse class="w-[60px] h-[60px] shrink-0 rounded-full play-orb grid place-items-center" title="Play/Pause" onclick={() => player.togglePause()}>
       <Icon name={player.paused ? "play" : "pause"} size={24}  /></button>
     <button class="text-white/80 hover:text-white" title="Next" onclick={() => player.next()}><Icon name="next" size={24} /></button>
     <span class="max-[900px]:hidden ml-2 w-11 shrink-0 text-right text-[15px] text-white/70 tabular-nums">{fmtTime(shown)}</span>

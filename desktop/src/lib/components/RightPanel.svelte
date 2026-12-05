@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Top artists (from the library) or, when toggled, the play queue; plus the radio card.
+  // Top artists (from the library) or, when toggled, the play queue.
   import { player } from "../player.svelte";
   import { lib, nav } from "../nav.svelte";
   import Art from "./Art.svelte";
@@ -7,12 +7,6 @@
   let { mode = $bindable("artists") }: { mode?: "artists" | "queue" } = $props();
   let menuOpen = $state(false);
 
-  function dlState(id: string, source: string): string {
-    if (source === "library") return "";
-    const d = player.downloads[id];
-    if (!d) return "";
-    return { ready: "ready ✓", error: "failed", downloading: "downloading to the laptop…", importing: "Adding to library…", queued: "queued" }[d.status];
-  }
 </script>
 
 <aside class="w-[360px] shrink-0 flex flex-col gap-3 min-h-0">
@@ -43,18 +37,18 @@
         {/each}
       {:else}
         {#each player.queue as t, i (t.id)}
-          {@const st = dlState(t.id, t.source)}
+          {@const busy = player.isFetching(t)}
           <div class="group flex items-center gap-4 px-3 py-2 rounded-xl hover:bg-white/[0.06]">
-            <button onclick={() => player.jumpTo(i)} title="Play now"><Art track={t} size={52} rounded="rounded-lg" /></button>
+            <button class={busy ? "skel rounded-lg" : ""} onclick={() => player.jumpTo(i)} title="Play now"><Art track={t} size={52} rounded="rounded-lg" /></button>
             <div class="min-w-0 flex-1">
-              <div class="truncate text-[15px]">{t.title}</div>
-              <div class="truncate text-[13px] text-white/50">{t.artist}</div>
-              {#if st === "failed"}
+              <div class="truncate text-[15px] {busy ? 'skel w-fit max-w-full mb-1.5' : ''}">{t.title}</div>
+              <div class="truncate text-[13px] text-white/50 {busy ? 'skel w-fit max-w-full' : ''}">{t.artist}</div>
+              {#if t.source === "remote" && player.downloads[t.id]?.status === "error"}
                 <div class="flex items-center gap-2 text-[12px] text-red-400">
                   <span class="truncate" title={player.downloads[t.id]?.error ?? ""}>{player.downloads[t.id]?.error || "failed"}</span>
                   <button class="shrink-0 px-2 rounded bg-white/10 hover:bg-white/20 text-white" onclick={() => player.retryDownload(t)}>Retry</button>
                 </div>
-              {:else if st}<div class="text-[12px] {st.startsWith('ready') ? 'text-emerald-400' : 'text-amber-300'}" title={player.downloads[t.id]?.error ?? ""}>{st}</div>{/if}
+              {/if}
             </div>
             <button class="hidden group-hover:block p-1 text-white/50 hover:text-white" title="Remove" onclick={() => player.removeAt(i)}><Icon name="close" size={18} /></button>
           </div>
@@ -65,11 +59,4 @@
     </div>
   </div>
 
-  <div class="panel shrink-0 px-6 py-6">
-    <h3 class="text-[22px] font-semibold">{player.radio ? "Endless radio is on" : "Endless Music Awaits"}</h3>
-    <p class="mt-1 text-[14px] text-white/60">Recommendations keep the queue full; new songs are fetched to your laptop library first.</p>
-    <button class="mt-4 w-full h-11 rounded-xl glass hover:bg-white/15 text-[16px] font-medium" onclick={() => (player.radio = !player.radio)}>
-      {player.radio ? "Turn radio off" : "Turn radio on"}
-    </button>
-  </div>
 </aside>

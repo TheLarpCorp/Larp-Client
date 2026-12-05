@@ -22,7 +22,7 @@
 </script>
 
 <div class="px-8 pt-8 max-w-2xl space-y-5">
-  <h1 class="text-[44px] font-extrabold tracking-tight leading-none">Settings</h1>
+  <h1 class="text-[44px] font-extrabold tracking-tight leading-[1.2] pb-1">Settings</h1>
   <label class="block">
     <span class="text-sm text-white/60">Gateway URL</span>
     <input bind:value={url} class="mt-1 w-full px-3 py-2 rounded-xl bg-white/[0.07] h-11 outline-none focus:bg-white/[0.12]" placeholder="http://127.0.0.1:4600" />

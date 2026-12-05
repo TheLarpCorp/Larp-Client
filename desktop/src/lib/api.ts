@@ -28,9 +28,21 @@ export interface Home {
   liked: Track[];
   mixes: { name: string; art_url: string }[]; // YouTube Music mixes via ytm-recs
 }
+export interface KaraokeWord {
+  start: number; // seconds
+  end: number;
+  text: string; // includes its trailing space
+}
+export interface KaraokeLine {
+  start: number;
+  end: number;
+  text: string;
+  words: KaraokeWord[];
+}
 export interface Lyrics {
   synced: string | null;
   plain: string | null;
+  karaoke: KaraokeLine[] | null; // word-timed lines (LRCLIB lyricsfile), when available
 }
 export interface Settings {
   gateway_url: string;

@@ -25,7 +25,7 @@
 </script>
 
 <div class="px-8 pt-8 pb-10">
-  <h1 class="text-[44px] font-extrabold tracking-tight leading-none">Albums</h1>
+  <h1 class="text-[44px] font-extrabold tracking-tight leading-[1.2] pb-1">Albums</h1>
   <div class="mt-5 flex flex-wrap gap-2">
     {#each sorts as [k, label] (k)}
       <button class="px-4 h-9 rounded-full text-[14px] {sort === k ? 'bg-white text-black font-medium' : 'bg-white/[0.07] text-white/75 hover:bg-white/[0.12]'}" onclick={() => (sort = k)}>{label}</button>

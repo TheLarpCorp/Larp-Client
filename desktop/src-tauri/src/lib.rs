@@ -43,7 +43,15 @@ fn settings_path(app: &AppHandle) -> PathBuf {
 }
 
 fn load_settings(app: &AppHandle) -> Settings {
-    std::fs::read_to_string(settings_path(app)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    let mut s: Settings =
+        std::fs::read_to_string(settings_path(app)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    if gateway::is_laptop_service_url(&s.gateway_url) {
+        // self-heal: a laptop service address was saved as the Gateway URL (every call would 404)
+        eprintln!("gateway_url {} is a laptop service, not the Gateway; using the default", s.gateway_url);
+        s.gateway_url = Settings::default().gateway_url;
+        let _ = save_settings(app, &s);
+    }
+    s
 }
 
 fn save_settings(app: &AppHandle, s: &Settings) -> Result<(), String> {
@@ -65,8 +73,20 @@ fn get_settings(st: State<AppState>) -> Settings {
 }
 
 #[tauri::command]
-fn set_gateway_url(app: AppHandle, st: State<AppState>, gw: State<Gateway>, url: String) -> R<String> {
+async fn set_gateway_url(app: AppHandle, st: State<'_, AppState>, gw: State<'_, Gateway>, url: String) -> R<String> {
     let url = gateway::normalize(&url);
+    let not_gateway = "That address is not the Larpify Gateway. It looks like one of the laptop's services         (ytm-recs, Navidrome…). The Gateway runs on this PC: http://127.0.0.1:4600";
+    if gateway::is_laptop_service_url(&url) {
+        return Err(not_gateway.into());
+    }
+    // if something answers there, it must be a Gateway (an offline Gateway may still be saved)
+    let probe = reqwest::Client::builder().timeout(std::time::Duration::from_secs(4)).build().map_err(|e| e.to_string())?;
+    if let Ok(r) = probe.get(format!("{url}/health")).send().await {
+        let body: Value = r.json().await.unwrap_or(Value::Null);
+        if !gateway::looks_like_gateway(&body) {
+            return Err(not_gateway.into());
+        }
+    }
     gw.set_base(&url);
     let mut s = st.settings.lock().unwrap();
     s.gateway_url = url.clone();

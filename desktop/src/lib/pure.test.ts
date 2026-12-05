@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { absoluteArt, activeLine, appendUnique, fmtTime, parseLrc, pathIsTrack, previousRestarts, shuffled, fmtTotal, groupArtists } from "./pure.ts";
+import { absoluteArt, activeLine, appendUnique, fmtTime, parseLrc, pathIsTrack, previousRestarts, shuffled, fmtTotal, groupArtists, fillFraction, smoothPos } from "./pure.ts";
 
 test("parseLrc handles multiple stamps, commas, and sorting", () => {
   const lines = parseLrc("[00:30.64] Like the legend\n[00:10.00][01:00,5] chorus\nno stamp line\n");
@@ -67,4 +67,17 @@ test("groupArtists merges case-insensitively and sorts by songs", () => {
 test("fmtTotal", () => {
   assert.equal(fmtTotal(9060), "2h 31 min");
   assert.equal(fmtTotal(2520), "42 min");
+});
+
+test("fillFraction", () => {
+  assert.equal(fillFraction(10, 12, 9), 0);
+  assert.equal(fillFraction(10, 12, 11), 0.5);
+  assert.equal(fillFraction(10, 12, 13), 1);
+  assert.equal(fillFraction(10, 10, 10.1), 1);
+});
+
+test("smoothPos advances between reports, frozen when paused, capped", () => {
+  assert.equal(smoothPos(30, 1000, 1500, false), 30.5);
+  assert.equal(smoothPos(30, 1000, 1500, true), 30);
+  assert.equal(smoothPos(30, 1000, 9000, false), 31.5);
 });
