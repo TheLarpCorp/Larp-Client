@@ -11,7 +11,7 @@ then streamed, so nothing is stored on the PC you listen on.
 - Karaoke lyrics (word-by-word, from [LRCLIB](https://lrclib.net)), falling back to line-synced or plain lyrics
 - Likes sync to YouTube Music
 - **Download MP3** of any song, with title, artist, album and cover tags
-- Discord Rich Presence with a live progress bar
+- Discord Rich Presence with a live progress bar and the lyric line being sung
 - Media keys and the Windows media overlay, gapless playback (mpv)
 
 <p align="center"><img src="docs/screenshots/home.png" alt="Home" width="900"></p>
@@ -96,6 +96,10 @@ Run the installer: `desktop\src-tauri\target\release\bundle\nsis\Larpify_0.1.0_x
   - Library songs use the YouTube video they came from, otherwise the best YouTube Music match.
   - If it fails, the banner shows the server's reason.
 - **Like** (heart in the player bar): saved in Larpify and on YouTube Music.
+- **Discord**: your profile shows "Listening to Larpify" with the song, a live progress bar and, for songs with
+  synced lyrics, the line being sung ("♪ …") in place of the artist. Long lines wrap onto the next row; the artist
+  and album are on the cover's hover text. Discord allows an update only every few seconds, so very short lines can
+  be skipped. Paused songs, plain (untimed) lyrics and instrumental parts show the artist.
 - **Settings**: Gateway URL (keep `http://127.0.0.1:4600`), status of the Gateway and laptop services.
 
 ## Troubleshooting
@@ -107,6 +111,7 @@ Run the installer: `desktop\src-tauri\target\release\bundle\nsis\Larpify_0.1.0_x
 | Remote songs always fail | Look at the error on the row. "Sign in to confirm you're not a bot" means yt-dlp on the laptop needs YouTube cookies. |
 | No Discord status | Discord desktop must be running, and the app must have been built with `DISCORD_APP_ID` set. |
 | No lyrics | LRCLIB has none for that song. |
+| No lyrics on Discord | The song has no synced lyrics on LRCLIB (the Lyrics view shows plain text or nothing). |
 | Download MP3 fails | The banner shows the laptop's reason; the bot-check error above applies here too. |
 
 Gateway health: open <http://127.0.0.1:4600/health> in a browser.
